@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+raw/
+*_database.jsonl
+other_dbs/dielectric2022/
+other_dbs/curie2018/
+other_dbs/curie2025/
+modeling/data/jarvis_dft_3d.pkl
+modeling/data/*.json.zip
+modeling/data/*_features.parquet
+paper_output/

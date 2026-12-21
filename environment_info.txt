@@ -1,0 +1,5 @@
+NVIDIA GeForce RTX 5060 Ti, 595.84
+Python 3.13.5
+ollama version is 0.40.21
+NAME          ID              SIZE      MODIFIED     
+qwen2.5:7b    845dbda0ea48    4.7 GB    25 hours ago    
