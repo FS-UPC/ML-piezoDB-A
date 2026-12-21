@@ -6,6 +6,8 @@ The code curates four ChemDataExtractor databases: piezoelectric (2026), dielect
 It also compares the Curie/Néel databases with NEMAD, a magnetic database extracted with large language models (Itani, Zhang & Zang, Nat. Commun. 16, 9415, 2025; data: Zenodo 10.5281/zenodo.17042814, CC-BY 4.0).
 The workflow resolves compound names to formulas (rules plus an extractive local LLM), normalises units and labels, checks consistency between databases without human labels, and evaluates and improves machine-learning models; `modeling/ablation.py` measures the gain of each stage.
 
+Archived version: [doi:10.5281/zenodo.25487629](https://doi.org/10.5281/zenodo.25487629)
+
 ## Reproduce the paper
 
 ```bash
