@@ -8,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent.parent
-import os
+import os, sys
 FIG = Path(os.environ.get("PAPER_A_DIR", ROOT / "article-A/latex/article")) / "figures"; FIG.mkdir(parents=True, exist_ok=True)
 CUR = ROOT / "curation/output"; OTH = ROOT / "other_dbs/output"; RES = ROOT / "modeling/results"
 
@@ -58,7 +58,7 @@ def fig_resolution():
     ax.set_xlim(0, 1); ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1)); ax.grid(False)
     ax.set_xlabel("share of unique records, by what the compound name resolves to")
     ax.legend(ncol=5, loc="lower left", bbox_to_anchor=(0, 1.02), fontsize=7.5, handlelength=1)
-    save(fig, "fig2_resolution")
+    save(fig, "fig3_resolution")
 
 
 # ---------------------------------------------------------------- Fig. 4: cross-database T_C
@@ -104,16 +104,20 @@ def fig_kinds():
     order = [("ferroelectric", "ferroelectric (text)"), ("ferroelectric_likely", "ferroelectric (chemistry)"),
              ("ambiguous_text", "ambiguous text"), ("magnetic", "magnetic (text)"),
              ("magnetic_likely", "magnetic (chemistry)"), ("superconducting", "superconducting"), ("unknown", "no formula")]
-    col = ["#257de0", "#8fbcef", "#c9ccd1", "#f47230", "#f9b48f", "#00b894", "#e6e8eb"]
+    col = ["#257de0", "#8fbcef", "#6b7079", "#f47230", "#f9b48f", "#00b894", "#e6e8eb"]
+    hatch = {"ferroelectric_likely": "////", "magnetic_likely": "////"}   # chemistry-based: hatched
+    plt.rcParams["hatch.color"] = "white"; plt.rcParams["hatch.linewidth"] = 0.8
     fig, ax = plt.subplots(figsize=(6.6, 1.9))
     for i, db in enumerate(["piezo2026", "curie2018", "curie2025"]):
         f = T[T.db == db].kind.value_counts(normalize=True); left = 0
         for (k, lab), c in zip(order, col):
             w = f.get(k, 0)
-            ax.barh(i, w, left=left, color=c, height=0.62, edgecolor="white", linewidth=1.5, label=lab if i == 0 else None)
+            ax.barh(i, w, left=left, color=c, height=0.62, edgecolor="white", linewidth=1.5, hatch=hatch.get(k),
+                    label=lab if i == 0 else None)
             if w > 0.06:
                 ax.text(left + w / 2, i, f"{w:.0%}", ha="center", va="center", fontsize=7.5,
-                        color="white" if k in ("ferroelectric", "magnetic") else INK)
+                        color="white" if k in ("ferroelectric", "magnetic", "ambiguous_text") else INK,
+                        bbox=dict(fc=c, ec="none", pad=0.6) if k in hatch else None)
             left += w
     ax.set_yticks(range(3), [DBN[k] for k in ["piezo2026", "curie2018", "curie2025"]]); ax.invert_yaxis()
     ax.set_xlim(0, 1); ax.grid(False); ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1))
@@ -134,44 +138,47 @@ def fig_ml():
         ax.barh(range(4), s["mean"], xerr=s["std"], color=[GRAY, "#8fbcef", "#257de0", "#257de0"], height=0.6,
                 error_kw={"lw": 1, "capsize": 2})
         ax.set_yticks(range(4), ["random records", "by paper (DOI)", "by composition", "time split"], fontsize=7.5)
-        ax.invert_yaxis(); ax.set_xlim(0, 0.85); ax.set_xlabel("$R^2$ (LightGBM)")
+        ax.invert_yaxis(); ax.set_xlim(0, 0.85); ax.set_xticks([0, 0.25, 0.5, 0.75]); ax.set_xlabel("record-level $R^2$ (LightGBM)")
         ax = axs[row, 1]
         n = N[N.target == t].groupby("rate").R2.agg(["mean", "std"])
         ax.errorbar(n.index * 100, n["mean"], yerr=n["std"], color="#257de0", marker="o", ms=4, lw=2, capsize=2)
         ax.axhline(C.loc[t, "R2_ceiling"], color="#f47230", lw=1.5, ls="--")
         ax.text(48, C.loc[t, "R2_ceiling"] + 0.02, "reproducibility ceiling", ha="right", fontsize=7, color=INK)
-        ax.set(xlabel="training labels replaced (%)", ylabel="$R^2$ on clean test folds", ylim=(0, 1))
+        ax.set(xlabel="training labels replaced (%)", ylabel="per-composition $R^2$\n(unmodified test folds)", ylim=(0, 1))
         ax = axs[row, 2]
         l = L[L.target == t].groupby("n_train").R2.agg(["mean", "std"])
         ax.errorbar(l.index, l["mean"], yerr=l["std"], color="#257de0", marker="o", ms=4, lw=2, capsize=2)
         ax.axhline(C.loc[t, "R2_ceiling"], color="#f47230", lw=1.5, ls="--")
-        ax.set(xlabel="training compositions", ylabel="$R^2$", ylim=(0, 1))
-        axs[row, 0].set_title(("$d_{33}$" if t == "d33" else "$T_C$") + ": evaluation protocol", fontsize=9, loc="left")
+        ax.set(xlabel="training compositions", ylabel="per-composition $R^2$", ylim=(0, 1))
+        axs[row, 0].set_title(("$d_{33}$" if t == "d33" else "$T_C$") + ": evaluation protocol (records)", fontsize=9, loc="left")
         axs[row, 1].set_title("label-noise injection", fontsize=9, loc="left")
         axs[row, 2].set_title("learning curve", fontsize=9, loc="left")
-    fig.tight_layout(); save(fig, "fig6_ml_consequences")
+    fig.tight_layout(); save(fig, "fig7_ml_evaluation")
 
 
 # ---------------------------------------------------------------- Fig. 7: clean data beats more data
 def fig_augment():
     """Paired change in MAE versus 'piezo only' over the same 25 folds (mean ± 95% CI of the paired differences)."""
-    from scipy.stats import wilcoxon
+    from scipy.stats import t as tdist
+    sys.path.insert(0, str(ROOT / "modeling")); from baselines import corrected_ttest
     M = pd.read_csv(RES / "tc_augment_metrics.csv")
     fg = M[M.split == "formula-grouped"].sort_values(["rep", "fold"])
     base = fg[fg.variant == "piezo only"].MAE.values
     rows = [("+ Curie FE-confirmed", "+146 text-confirmed\nferroelectric $T_C$", "#257de0"),
-            ("+ Curie FE-likely (all)", "+736 chemistry-only\n'ferroelectric' $T_C$", "#8fbcef")]
+            ("+ Curie FE-likely (all)", "+736 text- or chemistry-\nlabelled ferroelectric $T_C$", "#8fbcef")]
     fig, ax = plt.subplots(figsize=(3.6, 1.7))
     ax.axvline(0, color=GRAY, lw=1)
     for i, (v, lab, c) in enumerate(rows):
         dlt = fg[fg.variant == v].MAE.values - base
-        ci = 1.96 * dlt.std(ddof=1) / np.sqrt(len(dlt))
+        # corrected (Nadeau-Bengio) 95% CI: variance inflated for overlapping training sets of repeated CV
+        ci = tdist.ppf(0.975, len(dlt) - 1) * np.sqrt((1 / len(dlt) + 0.25) * dlt.var(ddof=1))
         ax.errorbar(dlt.mean(), i, xerr=ci, fmt="o", ms=6, color=c, lw=2, capsize=3)
-        ax.text(dlt.mean() + ci + 0.3, i, f"{dlt.mean():+.1f} K  (p = {wilcoxon(dlt).pvalue:.2g})", va="center",
-                fontsize=7.5, color=INK)
-    ax.set_yticks(range(2), [r[1] for r in rows], fontsize=7.5); ax.set_ylim(1.6, -0.6)
-    ax.set_xlim(-9, 6); ax.set_xlabel("$\\Delta$MAE vs piezo only (K), paired over 25 folds")
-    save(fig, "fig7_augmentation")
+        ax.text(dlt.mean(), i - 0.22, f"{dlt.mean():+.1f} K  (p = {corrected_ttest(dlt):.2g})".replace("-", "\u2212"),
+                va="bottom", ha="center", fontsize=7.5, color=INK, zorder=5,
+                bbox=dict(fc="white", ec="none", pad=0.5))
+    ax.set_yticks(range(2), [r[1] for r in rows], fontsize=7.5); ax.set_ylim(1.5, -0.7)
+    ax.set_xlim(-18, 14); ax.set_xlabel("$\\Delta$MAE vs piezo only (K), paired over 25 folds")
+    save(fig, "fig8_augmentation")
 
 
 
@@ -208,7 +215,7 @@ def fig_nemad():
     ax.set_xlabel("compositions agreeing\nwithin 25 K (dark) / 100 K (light)")
     for a, t in zip(axs, "abc"):
         a.text(-0.32 if t != "c" else -0.2, 1.06, f"({t})", transform=a.transAxes, fontweight="bold")
-    fig.tight_layout(); save(fig, "fig8_nemad")
+    fig.tight_layout(); save(fig, "fig6_nemad")
 
 
 
@@ -216,36 +223,41 @@ def fig_nemad():
 def fig_ablation():
     A = pd.read_csv(RES / "ablation_summary.csv")
     C = pd.read_csv(RES / "statsA_noise_ceiling.csv").set_index("target")
-    stages = ["S0", "S1", "S2", "S3", "S4"]
-    names = ["As\nreleased", "+ rule\nresolver", "+ local\nLLM", "+ flags", "+ filters"]
-    col = [GRAY, "#b9d4f5", "#8fbcef", "#5a9be6", "#257de0"]
-    fig, axs = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    stages = ["S0", "S0b", "S1", "S2", "S3", "S4"]
+    NAME = {"S0": "As\nreleased", "S0b": "As rel.,\nbulk only", "S1": "+ rule\nresolver", "S2": "+ local\nLLM",
+            "S3": "+ flags", "S4": "+ filters"}
+    COL = {"S0": GRAY, "S0b": "#c9ccd1", "S1": "#b9d4f5", "S2": "#8fbcef", "S3": "#5a9be6", "S4": "#257de0"}
+    fig, axs = plt.subplots(1, 2, figsize=(7.2, 2.8), gridspec_kw={"width_ratios": [6, 5]})
     for ax, t, lab, tag in zip(axs, ["d33", "TC"], ["$\\log_{10} d_{33}$", "$T_C$"], "ab"):
-        a = A[A.target == t].set_index("stage").loc[stages]
-        x = np.arange(5)
-        ax.bar(x, a.R2, yerr=a.R2_sd, color=col, width=0.62, capsize=2, error_kw=dict(ecolor=INK, lw=0.8))
+        a = A[A.target == t].set_index("stage")
+        st_t = [s for s in stages if s in a.index]; a = a.loc[st_t]
+        names = [NAME[s] for s in st_t]; x = np.arange(len(st_t))
+        ax.bar(x, a.R2, yerr=a.R2_sd, color=[COL[s] for s in st_t], width=0.62, capsize=2,
+               hatch=["////" if s == "S0b" else None for s in st_t], edgecolor="white", lw=0,
+               error_kw=dict(ecolor=INK, lw=0.8))
         for i, v in enumerate(a.R2):
             ax.text(i, v + a.R2_sd.iloc[i] + 0.015, f"{v:.2f}", ha="center", va="bottom", fontsize=8, color=INK)
         if t in C.index:
             c = float(C.loc[t, "R2_ceiling"]); ax.axhline(c, ls="--", color=INK, lw=1)
-            ax.text(4.45, c + 0.01, f"ceiling {c:.2f}", ha="right", va="bottom", fontsize=7.5, color=INK)
-        mae0, mae4 = a.MAE.iloc[0], a.MAE.iloc[4]
+            ax.text(len(st_t) - 0.55, c + 0.01, f"ceiling {c:.2f}", ha="right", va="bottom", fontsize=7.5, color=INK)
+        mae0, mae4 = a.loc["S0", "MAE"], a.loc["S4", "MAE"]
         ax.set_title(f"{lab}: MAE {100*(mae4-mae0)/mae0:+.0f}% (S0$\\to$S4)".replace("-", "\u2212"), fontsize=9, color=INK)
         ax.set_xticks(x); ax.set_xticklabels(names, fontsize=7.5); ax.set_ylim(0, 0.9)
         ax.set_ylabel("$R^2$ (held-out compositions)")
         ax.grid(axis="x", visible=False)
-        ax.text(-0.22, 1.04, f"({tag})", transform=ax.transAxes, fontsize=10, fontweight="bold")
-    fig.tight_layout(); save(fig, "fig3_ablation")
+        ax.text(-0.22 if t == "TC" else -0.19, 1.04, f"({tag})", transform=ax.transAxes, fontsize=10, fontweight="bold")
+    fig.tight_layout(); save(fig, "fig2_ablation")
     # table rows: R2 per stage and property, and relative MAE change S0 -> S4
     props = ["d33", "TC", "kp", "Ec", "Pr", "Qm"]
-    lab = {"S0": "S0 As released", "S1": "S1 + rule resolver (M2)", "S2": "S2 + local LLM (M2)",
+    lab = {"S0": "S0 As released", "S0b": "S0b As released, bulk $d_{33}$ (control)",
+           "S1": "S1 + rule resolver, bulk $d_{33}$ (M2)", "S2": "S2 + local LLM (M2)",
            "S3": "S3 + flags (M1)", "S4": "S4 + filters (M3)"}
     rows = []
     for st in stages:
         cells = []
         for t in props:
-            r = A[(A.target == t) & (A.stage == st)].iloc[0]
-            cells.append(f"{r.R2:.2f}".replace("-", "$-$"))
+            r = A[(A.target == t) & (A.stage == st)]
+            cells.append(f"{r.iloc[0].R2:.2f}".replace("-", "$-$") if len(r) else "--")
         rows.append(lab[st] + " & " + " & ".join(cells) + " \\\\")
     rows.append("\\midrule")
     cells = []

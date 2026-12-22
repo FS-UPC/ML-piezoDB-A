@@ -3,7 +3,7 @@
 All on the cleaned piezo data (select_records(..., clean=True)); LightGBM-Magpie and kNN-composition.
 
 1. Split protocol (record level, 5 repeats x 5 folds): record-random | DOI-grouped | formula-grouped,
-   plus the fixed time split (5 model seeds). Paired Wilcoxon tests between protocols.
+   plus the fixed time split (5 model seeds). Corrected resampled t-tests (Nadeau & Bengio) for paired fold differences.
 2. Learning curves (formula level): 10..100 % of each training fold, 5 repeats x 5 folds.
 3. Label-noise injection (formula level): a fraction r of TRAINING labels replaced by a random draw from the
    training-label distribution (mimics a value attached to the wrong compound); test labels untouched.
@@ -12,10 +12,9 @@ All on the cleaned piezo data (select_records(..., clean=True)); LightGBM-Magpie
 Out: results/statsA_*.csv, results/statsA_summary.txt
 """
 import numpy as np, pandas as pd
-from scipy.stats import wilcoxon
 from sklearn.model_selection import KFold
 from sklearn.neighbors import KNeighborsRegressor
-from baselines import load, select_records, featurize, frac_vectors, lgb, OUT
+from baselines import load, select_records, featurize, frac_vectors, lgb, OUT, corrected_ttest
 from deep import metrics
 
 LOG = []
@@ -47,7 +46,7 @@ def group_folds(groups, seed, k=5):
 
 
 d = load()
-res_split, res_lc, res_noise, res_ceiling = [], [], [], []
+res_split, res_lc, res_noise, res_ceiling, res_spread = [], [], [], [], []
 for t in ["d33", "TC"]:
     r = select_records(d, t, clean=True, verbose=False).reset_index(drop=True)
     X = featurize(r.formula).values
@@ -75,6 +74,14 @@ for t in ["d33", "TC"]:
         for m in ["LightGBM", "kNN"]:
             p = fit_pred(m, X[tr], y[tr], X[te], F[tr], F[te], rep)
             res_split.append(dict(target=t, rep=rep, split="time (new formulas)", model=m, **metrics(y[te], p)))
+
+    # spread of the TEST targets, which sets the denominator of R2: the time-split test records versus the
+    # pooled test records of the composition-grouped folds (every record is tested once, so all records)
+    first = r.groupby("formula").year.transform("min")
+    tr_t = r.year <= 2018; te_t = (r.year >= 2020) & (first >= 2020)
+    res_spread.append(dict(target=t, sd_time_train=y[tr_t].std(ddof=1), sd_time_test=y[te_t].std(ddof=1),
+                           sd_grouped_test=y.std(ddof=1), n_time_train=int(tr_t.sum()), n_time_test=int(te_t.sum()),
+                           n_grouped_test=len(y)))
 
     # ---------------- formula level for 2-3
     a = r.groupby("formula").y.median()
@@ -122,6 +129,7 @@ S = pd.DataFrame(res_split); S.to_csv(OUT / "statsA_splits.csv", index=False)
 L = pd.DataFrame(res_lc); L.to_csv(OUT / "statsA_learning_curves.csv", index=False)
 N = pd.DataFrame(res_noise); N.to_csv(OUT / "statsA_noise_injection.csv", index=False)
 C = pd.DataFrame(res_ceiling); C.to_csv(OUT / "statsA_noise_ceiling.csv", index=False)
+SP = pd.DataFrame(res_spread); SP.to_csv(OUT / "statsA_target_spread.csv", index=False)
 
 pd.set_option("display.width", 200)
 say("1. split protocols (record level), mean ± sd over 5 repeats")
@@ -132,6 +140,8 @@ for t in ["d33", "TC"]:
         for other in ["DOI-grouped", "formula-grouped"]:
             dd = s["record-random"].values - s[other].values
             say(f"  {t} {m}: R2(record-random) - R2({other}) = {dd.mean():+.3f} (all 5 repeats positive: {(dd > 0).all()})")
+say("\n   standard deviation of the targets (test sets set the denominator of R2)")
+say(SP.round(3).to_string(index=False))
 say("\n2. learning curves (R2 mean over 25 folds)")
 say(L.groupby(["target", "frac"])[["n_train", "R2", "MAE"]].mean().round(3).to_string())
 say("\n3. label-noise injection (R2 mean ± sd over 25 folds)")
@@ -140,7 +150,7 @@ for t in ["d33", "TC"]:
     b = N[(N.target == t) & (N.rate == 0)].sort_values(["rep", "fold"]).R2.values
     for rate in [0.1, 0.2]:
         o = N[(N.target == t) & (N.rate == rate)].sort_values(["rep", "fold"]).R2.values
-        say(f"  {t}: rate {rate}: ΔR2 = {(o - b).mean():+.3f}, Wilcoxon p = {wilcoxon(o - b).pvalue:.2g}")
+        say(f"  {t}: rate {rate}: ΔR2 = {(o - b).mean():+.3f}, corrected t-test p = {corrected_ttest(o - b):.2g}")
 say("\n4. noise ceiling from independent reports")
 say(C.round(3).to_string(index=False))
 (OUT / "statsA_summary.txt").write_text("\n".join(LOG))

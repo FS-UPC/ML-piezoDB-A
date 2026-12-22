@@ -17,9 +17,8 @@ Out: results/tc_augment_metrics.csv, results/tc_augment_summary.txt
 import numpy as np, pandas as pd
 from pathlib import Path
 from pymatgen.core import Composition
-from scipy.stats import wilcoxon
 from sklearn.model_selection import KFold
-from baselines import load, select_records, featurize, lgb, OUT, chem_filter, family
+from baselines import load, select_records, featurize, lgb, OUT, chem_filter, family, corrected_ttest
 from deep import metrics
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -99,7 +98,8 @@ base = fg[fg.variant == "piezo only"].sort_values(["rep", "fold"])
 for v in VARIANTS[1:]:
     o = fg[fg.variant == v].sort_values(["rep", "fold"])
     dm = o.MAE.values - base.MAE.values
-    say(f"  {v}: ΔMAE = {dm.mean():+.1f} K (paired Wilcoxon p = {wilcoxon(dm).pvalue:.3g}); "
+    say(f"  {v}: ΔMAE = {dm.mean():+.1f} K (corrected resampled t-test p = {corrected_ttest(dm):.3g}; "
+        f"lower MAE in {(dm < 0).sum()}/25 folds, repeat means {np.round(dm.reshape(5, 5).mean(1), 1).tolist()}); "
         f"ΔR2 = {(o.R2.values - base.R2.values).mean():+.3f}")
 lo = M[M.split.str.startswith("LOFO")]
 say("\nleave-one-family-out R2:")

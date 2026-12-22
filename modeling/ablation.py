@@ -2,13 +2,16 @@
 
 Training data are built in five cumulative stages from the same piezoelectric database:
   S0 as released   compound name parsed directly by pymatgen; all records, no flags or filters
+  S0b (d33 only)   S0 restricted to bulk samples with the same morphology tags as S1: a control that
+                   separates the gain of the rule resolver from that of the bulk-only restriction
   S1 + rules       name-to-formula rule resolver; bulk-only d33 (morphology tags)
   S2 + local LLM   extractive language-model step for names the rules cannot resolve
   S3 + flags       exact duplicates and severely flagged records removed (ml_ready)
   S4 + filters     chemistry / charge-balance filter, literature echoes collapsed, per-composition outliers
 
 All stages are evaluated on the SAME held-out compositions: per-composition medians of the S4 data,
-5-fold grouped by composition, 5 repeats. A test composition is removed from the training data of
+5-fold grouped by composition, 5 repeats; stages are compared with the corrected resampled
+t-test of Nadeau & Bengio over the 25 folds. A test composition is removed from the training data of
 every stage (matched on its normalised fractional composition), so no stage sees it.
 Model: LightGBM on Magpie descriptors with the default setting of baselines.py.
 
@@ -21,15 +24,15 @@ import pandas as pd
 from pymatgen.core import Composition
 from sklearn.model_selection import KFold
 from sklearn.metrics import mean_absolute_error, r2_score
-from scipy.stats import wilcoxon
 
 import baselines as B
 
 warnings.filterwarnings("ignore")
 MASTER = B.HERE.parent / "curation" / "output" / "master_curated.csv"
 ML = B.HERE.parent / "curation" / "output" / "ml_ready.csv"
-STAGES = ["S0", "S1", "S2", "S3", "S4"]
-LABEL = {"S0": "As released (direct parsing)", "S1": "+ rule-based resolver",
+STAGES = ["S0", "S0b", "S1", "S2", "S3", "S4"]
+LABEL = {"S0": "As released (direct parsing)", "S0b": "As released, bulk samples only (control)",
+         "S1": "+ rule-based resolver",
          "S2": "+ extractive local LLM", "S3": "+ duplicate and flag removal",
          "S4": "+ chemistry, echo and outlier filters"}
 REPEATS = 5
@@ -65,6 +68,8 @@ def build_stages(tname):
     s0 = m[(m.specifier == spec) & ~recovered].copy()
     s0["comp"] = s0.name_raw.map(safe_comp)
     out["S0"] = s0[s0.comp.notna()]
+    if tname == "d33":  # control: same bulk-only restriction as S1, without the resolver
+        out["S0b"] = out["S0"][~out["S0"].morphology.isin(["film", "composite"])]
 
     # S1/S2: rule resolver (+ LLM); morphology tags allow a bulk-only d33
     s = m[m.specifier == spec].copy()
@@ -104,7 +109,7 @@ def run(tname):
             test = test_pool.iloc[te]
             tkeys = set(test.key)
             Xte = feats.loc[test.formula].values
-            for st in STAGES:
+            for st in [s for s in STAGES if s in agg]:
                 a = agg[st][0]
                 tr = a[~a.key.isin(tkeys)]
                 p = B.fit_predict("lgb", feats.loc[tr.formula].values, tr.y.values, Xte, None, None)
@@ -122,12 +127,12 @@ def main():
         lines.append(f"\n== {t}  (test: {sizes['S4'][0]} compositions, 5-fold x {REPEATS} repeats)")
         base = f[f.stage == "S0"].sort_values(["rep", "fold"])
         prev = base
-        for st in STAGES:
+        for st in [s for s in STAGES if s in sizes]:
             g = f[f.stage == st].sort_values(["rep", "fold"])
             # pooled R2 per repeat (as in the paper), then mean +- sd over repeats
             r2 = [r2_score(np.concatenate(x.y.values), np.concatenate(x.p.values)) for _, x in g.groupby("rep")]
-            p0 = wilcoxon(g.MAE.values, base.MAE.values).pvalue if st != "S0" else np.nan
-            pp = wilcoxon(g.MAE.values, prev.MAE.values).pvalue if st != "S0" else np.nan
+            p0 = B.corrected_ttest(g.MAE.values - base.MAE.values) if st != "S0" else np.nan
+            pp = B.corrected_ttest(g.MAE.values - prev.MAE.values) if st != "S0" else np.nan
             rec = dict(target=t, stage=st, label=LABEL[st], train_records=sizes[st][1],
                        train_compositions=sizes[st][0], R2=np.mean(r2), R2_sd=np.std(r2),
                        MAE=g.MAE.mean(), dMAE_vs_S0=g.MAE.mean() - base.MAE.mean(), p_vs_S0=p0,

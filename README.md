@@ -19,15 +19,15 @@ git clone https://github.com/FS-UPC/ML-piezoDB-A.git && cd ML-piezoDB-A
 | Paper item | Produced by | File |
 |---|---|---|
 | Table 1 (databases) | `other_dbs/clean_other.py`, `curation/step3_merge.py` | `other_dbs/output/clean_summary.txt`, `curation/output/step3_summary.txt` |
-| Table 2, Fig. 2 (workflow ablation) | `modeling/ablation.py`, `figures_A.py` | `modeling/results/ablation_summary.txt`, `fig3_ablation.pdf` |
+| Table 2, Fig. 2 (workflow ablation) | `modeling/ablation.py`, `figures_A.py` | `modeling/results/ablation_summary.txt`, `fig2_ablation.pdf` |
 | Table 3 (validation) | `curation/validation_stats.py` | `curation/output/validation_stats.csv` |
 | Table 4 (protocols, ceiling) | `modeling/stats_repeats.py` | `modeling/results/statsA_*.csv` |
-| Fig. 3 (name resolution) | `paper_figs/figures_A.py` | `fig2_resolution.pdf` |
+| Fig. 3 (name resolution) | `paper_figs/figures_A.py` | `fig3_resolution.pdf` |
 | Fig. 4 (cross-database T_C) | `other_dbs/crossdb.py`, `figures_A.py` | `fig4_crossdb_tc.pdf` |
 | Fig. 5 (transition types) | `other_dbs/clean_other.py`, `figures_A.py` | `fig5_transition_kinds.pdf` |
-| Fig. 6 (rule-based vs LLM, NEMAD) | `other_dbs/nemad_compare.py`, `figures_A.py` | `fig8_nemad.pdf`, `other_dbs/output/nemad_summary.txt` |
-| Fig. 7 (ML-aware evaluation) | `modeling/stats_repeats.py`, `figures_A.py` | `fig6_ml_consequences.pdf` |
-| Fig. 8 (quality-aware augmentation) | `modeling/tc_augment.py`, `figures_A.py` | `fig7_augmentation.pdf` |
+| Fig. 6 (rule-based vs LLM, NEMAD) | `other_dbs/nemad_compare.py`, `figures_A.py` | `fig6_nemad.pdf`, `other_dbs/output/nemad_summary.txt` |
+| Fig. 7 (ML-aware evaluation) | `modeling/stats_repeats.py`, `figures_A.py` | `fig7_ml_evaluation.pdf` |
+| Fig. 8 (quality-aware augmentation) | `modeling/tc_augment.py`, `figures_A.py` | `fig8_augmentation.pdf` |
 | Graphical abstract | `paper_figs/graphical_abstract_A.py` | `graphical-abstract.pdf` |
 
 ## The local LLM step

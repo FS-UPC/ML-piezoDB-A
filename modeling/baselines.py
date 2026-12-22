@@ -152,6 +152,18 @@ from itertools import product
 from pymatgen.core import Element
 
 
+def corrected_ttest(diff, n_test_over_n_train=0.25):
+    """Two-sided corrected resampled t-test (Nadeau & Bengio 2003) for paired differences over the
+    folds of repeated k-fold CV; the variance is inflated by n_test/n_train to account for overlapping
+    training sets (0.25 for 5-fold)."""
+    from scipy import stats
+    d = np.asarray(diff, float); J = len(d); v = d.var(ddof=1)
+    if v == 0:
+        return np.nan
+    t = d.mean() / np.sqrt((1 / J + n_test_over_n_train) * v)
+    return float(2 * stats.t.sf(abs(t), J - 1))
+
+
 def charge_balanced(c: Composition, tol=0.08):
     """Can common oxidation states make the formula (nearly) neutral? Catches truncated parses
     such as Ba0.6Ti0.4O3 (BST with Sr lost) or O-deficient garbage."""
