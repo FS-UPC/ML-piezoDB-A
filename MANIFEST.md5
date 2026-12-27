@@ -1,3 +1,9 @@
+95ef7874937e6d2845ad4f7a551c2201  ./curated_data/curie2018_clean.csv
+4f2288a25b1f692e253f052df91c386d  ./curated_data/curie2025_clean.csv
+42a2169d2ff23a34f36752a97164a08a  ./curated_data/dielectric_clean.csv
+08c038522956a0dbaff76e5024ef0e45  ./curated_data/master_curated.csv
+02ffffa62f12c72bf3e573a4fc761c65  ./curated_data/ml_ready.csv
+dfea5f0bb1f060bd82ead8363b5be11e  ./curated_data/README.md
 117a105b4dc2995248eac9cd8c055b81  ./curation/acronyms.py
 b9cbc35cdfbcaa7be34f911076bbaf3c  ./curation/output/human_check_subset.csv
 91626566ff9f4545e375b2203be0ba80  ./curation/output/llm_queue_run1.csv
@@ -32,6 +38,6 @@ f48f35312c048f007620cbd3e0ad5ae1  ./other_dbs/crossdb.py
 d52ae2448fe6c88ab2fd68d1c8b29331  ./other_dbs/nemad_compare.py
 8fa32b47e190ed2cfa3c6aebfa03c2ec  ./paper_figs/figures_A.py
 94bcd0fc7cffa539c02eca4ca0050141  ./paper_figs/graphical_abstract_A.py
-3a928a2ad8ff6a6e530f88e364d338f5  ./README.md
+ec2fd5d1d8ae46099b22c65246a773fd  ./README.md
 57d9f3ab61e4073786d5f049e7e377db  ./requirements.lock
 d38fa852cc58d35ef1b76204ae77a7a7  ./run_all.sh
