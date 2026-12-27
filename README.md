@@ -1,6 +1,6 @@
-# Boosting machine learning with auto-generated materials databases: an open workflow (code and data)
+# An open workflow for turning auto-generated materials databases into machine-learning-ready data (code and data)
 
-Code for: F. Suñol, C. Cazorla, J. E. García, *Boosting machine learning with auto-generated materials databases: an open workflow for text-mined piezoelectric and ferroic data* (submitted).
+Code for: F. Suñol, C. Cazorla, J. E. García, *An open workflow for turning auto-generated materials databases into machine-learning-ready data: text-mined piezoelectrics and ferroics* (submitted).
 
 The code curates four ChemDataExtractor databases: piezoelectric (2026), dielectric (2022) and Curie/Néel (2018 and 2025).
 It also compares the Curie/Néel databases with NEMAD, a magnetic database extracted with large language models (Itani, Zhang & Zang, Nat. Commun. 16, 9415, 2025; data: Zenodo 10.5281/zenodo.17042814, CC-BY 4.0).
@@ -12,7 +12,7 @@ Archived version: [doi:10.5281/zenodo.25487629](https://doi.org/10.5281/zenodo.2
 
 ```bash
 git clone https://github.com/FS-UPC/ML-piezoDB-A.git && cd ML-piezoDB-A
-./run_all.sh            # about 1-2 h on a desktop CPU; writes figures and table rows to paper_output/
+./run_all.sh            # about 2-3.5 h on a desktop CPU; writes figures and table rows to paper_output/
 ./run_all.sh --llm      # also re-run the local LLM (needs Ollama + qwen2.5:7b, digest 845dbda0ea48)
 ```
 
@@ -20,8 +20,9 @@ git clone https://github.com/FS-UPC/ML-piezoDB-A.git && cd ML-piezoDB-A
 |---|---|---|
 | Table 1 (databases) | `other_dbs/clean_other.py`, `curation/step3_merge.py` | `other_dbs/output/clean_summary.txt`, `curation/output/step3_summary.txt` |
 | Table 2, Fig. 2 (workflow ablation) | `modeling/ablation.py`, `figures_A.py` | `modeling/results/ablation_summary.txt`, `fig2_ablation.pdf` |
-| Table 3 (validation) | `curation/validation_stats.py` | `curation/output/validation_stats.csv` |
-| Table 4 (protocols, ceiling) | `modeling/stats_repeats.py` | `modeling/results/statsA_*.csv` |
+| Table 3 (robustness: filtered baseline, other test labels) | `modeling/robustness.py` | `modeling/results/robustness_summary.txt` |
+| Table 4 (validation) | `curation/validation_stats.py` | `curation/output/validation_stats.csv` |
+| Table 5 (protocols, ceiling) | `modeling/stats_repeats.py` | `modeling/results/statsA_*.csv` |
 | Fig. 3 (name resolution) | `paper_figs/figures_A.py` | `fig3_resolution.pdf` |
 | Fig. 4 (cross-database T_C) | `other_dbs/crossdb.py`, `figures_A.py` | `fig4_crossdb_tc.pdf` |
 | Fig. 5 (transition types) | `other_dbs/clean_other.py`, `figures_A.py` | `fig5_transition_kinds.pdf` |
